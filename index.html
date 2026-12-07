@@ -32,7 +32,7 @@
   main {
     max-width: 960px;
     margin: 0 auto;
-    padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+    padding: 16px 16px max(24px, env(safe-area-inset-bottom));
   }
   header h1 { font-size: 1.4rem; margin: 0 0 4px; }
   header p { margin: 0 0 16px; color: var(--muted); font-size: 0.95rem; }
@@ -139,10 +139,152 @@
   @media (max-width: 480px) {
     .stats { grid-template-columns: repeat(2, 1fr); }
   }
+
+  /* ---------- Pestañas ---------- */
+  .tabs {
+    display: flex; gap: 6px;
+    max-width: 960px; margin: 0 auto;
+    padding: max(12px, env(safe-area-inset-top)) 16px 0;
+  }
+  .tab {
+    flex: 1 1 0; max-width: 200px;
+    text-decoration: none; text-align: center;
+    padding: 10px 14px; border-radius: 10px;
+    font-weight: 600; font-size: 0.95rem;
+    color: var(--muted); background: transparent;
+    border: 1px solid var(--border);
+  }
+  .tab[aria-selected="true"] { background: var(--card); color: var(--text); border-color: #c7ccd4; }
+  .tab:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }
+  main[hidden] { display: none; }
+  .tabs + main { padding-top: 16px; }
+
+  /* ---------- Quicksort (estilo de las diapositivas) ---------- */
+  body.qs-active {
+    --qs-paper: #f1ede6;
+    background-color: var(--qs-paper);
+    background-image:
+      linear-gradient(#cfcbc4 1px, transparent 1px),
+      linear-gradient(90deg, #cfcbc4 1px, transparent 1px);
+    background-size: 26px 26px;
+  }
+  body.qs-active .tab { border-color: #5b7472; color: #5b7472; background: var(--qs-paper); }
+  body.qs-active .tab[aria-selected="true"] { background: #5b7472; color: #fff; }
+
+  .qs {
+    --qs-dark: #5b7472;
+    --qs-yellow: #ecc24a;
+    --qs-purple: #aaaad6;
+    --qs-pivot: #d9948c;
+    --qs-green: #5cd59f;
+    --qs-teal: #5f8988;
+    --qs-red: #e2583e;
+    --qs-peach: #f8e2cf;
+    --qs-ink: #161616;
+    position: relative;
+    font-family: "Baloo 2", "Nunito", "Arial Rounded MT Bold", system-ui, sans-serif;
+    color: var(--qs-ink);
+  }
+  .qs-deco { position: absolute; pointer-events: none; color: var(--qs-dark); }
+  .qs-deco.left { left: -6px; top: 4px; width: 70px; }
+  .qs-deco.right { right: 4px; top: 22px; width: 64px; }
+  .qs-title {
+    text-align: center; margin: 4px 0 14px;
+    font-size: clamp(2.4rem, 9vw, 4rem); font-weight: 900; line-height: 1;
+    color: var(--qs-dark); letter-spacing: 0.01em;
+  }
+
+  .qs-input {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    margin-bottom: 12px;
+  }
+  .qs-input label { font-weight: 800; color: var(--qs-dark); }
+  .qs-input input {
+    flex: 1 1 180px; min-width: 0; min-height: 44px;
+    font: inherit; font-size: 1.05rem; font-weight: 700;
+    padding: 0 12px; border: 2px solid #1f2b2a; border-radius: 4px; background: #fffdf9;
+  }
+  .qs button {
+    font-family: inherit; font-weight: 800; font-size: 1rem;
+    min-height: 44px; padding: 8px 14px;
+    border: 2px solid #1f2b2a; border-radius: 4px;
+    background: #fffdf9; color: var(--qs-ink);
+  }
+  .qs button:hover:not(:disabled) { background: #fff3e6; border-color: #1f2b2a; }
+  .qs button.primary { background: var(--qs-dark); color: #fff; }
+  .qs button.primary:hover:not(:disabled) { background: #4b6260; }
+  .qs input:focus-visible, .qs button:focus-visible { outline: 3px solid var(--qs-red); outline-offset: 2px; }
+
+  .qs-board {
+    background-color: var(--qs-peach);
+    background-image:
+      linear-gradient(rgba(214, 170, 140, .25) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(214, 170, 140, .25) 1px, transparent 1px);
+    background-size: 13px 13px;
+    padding: 8px 2px;
+    overflow-x: auto;
+  }
+  .qs-board svg { display: block; width: 100%; height: auto; margin: 0 auto; }
+  .qs-board text { font-family: inherit; }
+
+  .qs-caption {
+    margin: 12px 0;
+    background: #fff; border: 3px solid #1f2b2a;
+    padding: 12px 14px; min-height: 4.4em;
+    font-size: clamp(1rem, 3.6vw, 1.25rem); line-height: 1.45;
+  }
+  .qs-caption b { font-weight: 800; }
+  .qs-caption .hl { color: var(--qs-red); font-weight: 800; }
+
+  .qs-controls {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;
+  }
+  .qs-input input { flex-basis: calc(100% - 70px); }
+  .qs-input button { flex: 1 1 0; }
+  .qs-scrub {
+    display: flex; align-items: center; gap: 10px;
+    margin: 12px 0 4px; font-weight: 700; color: var(--qs-dark);
+  }
+  .qs-scrub input { flex: 1; accent-color: var(--qs-dark); }
+  .qs-scrub output { font-variant-numeric: tabular-nums; min-width: 5.5em; text-align: right; }
+  .qs-stats { display: flex; flex-wrap: wrap; gap: 6px 18px; font-weight: 700; color: var(--qs-dark); margin: 6px 0 14px; }
+  .qs-stats span b { color: var(--qs-ink); }
+
+  .qs-code {
+    display: grid; grid-template-columns: 1fr; gap: 12px;
+  }
+  .qs-code pre {
+    margin: 0; background: #f7f5f1; border: 3px solid #1f2b2a;
+    padding: 12px 8px; overflow-x: auto;
+    font-family: ui-monospace, "Cascadia Code", Consolas, "Courier New", monospace;
+    font-size: clamp(0.78rem, 2.9vw, 0.95rem); line-height: 1.55;
+  }
+  .qs-code .line { display: block; width: max-content; min-width: 100%; padding: 0 8px; border: 2px solid transparent; white-space: pre; }
+  .qs-code .line.on { border-color: var(--qs-red); background: #fff; }
+  .tk-kw { color: #2f86a6; } .tk-fn { color: #d6455d; } .tk-bi { color: #4f9a2c; }
+  .tk-num { color: #a3239c; } .tk-op { color: #777; }
+
+  .qs-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 10px 0 0; font-weight: 700; font-size: 0.92rem; }
+  .qs-legend span::before {
+    content: ""; display: inline-block; width: 16px; height: 16px; margin-right: 6px;
+    vertical-align: -3px; background: var(--c); border: 1px solid rgba(0,0,0,.15);
+  }
+
+  @media (min-width: 720px) {
+    .qs-code { grid-template-columns: auto auto; }
+    .qs-code pre { font-size: 0.82rem; min-width: 0; }
+    .qs-input input { flex-basis: 180px; }
+    .qs-input button { flex: 0 0 auto; }
+    .qs-controls { grid-template-columns: repeat(4, minmax(0, 160px)); justify-content: center; }
+  }
 </style>
 </head>
 <body>
-<main>
+<nav class="tabs" role="tablist" aria-label="Visualizadores">
+  <a class="tab" role="tab" href="#tsp" data-tab="tsp" aria-controls="tab-tsp">Vendedor viajero</a>
+  <a class="tab" role="tab" href="#quicksort" data-tab="qs" aria-controls="tab-qs">Quicksort</a>
+</nav>
+<main id="tab-tsp">
   <header>
     <h1>Vendedor viajero (TSP)</h1>
     <p>Agrega ciudades tocando el lienzo, construye una ruta con el vecino más cercano y mejórala con 2-opt o 3-opt.</p>
@@ -185,6 +327,58 @@
     <span style="--c: var(--route)">Ruta</span>
     <span style="--c: var(--removed)">Aristas que salen</span>
     <span style="--c: var(--added)">Aristas que entran</span>
+  </div>
+</main>
+
+<main id="tab-qs" class="qs" hidden>
+  <svg class="qs-deco left" viewBox="0 0 100 100" aria-hidden="true"><path fill="currentColor" d="M0 0h80l-28 22 44 8-46 12 22 34-34-24-6 40-10-40L0 70z"/></svg>
+  <svg class="qs-deco right" viewBox="0 0 100 60" aria-hidden="true"><ellipse cx="50" cy="30" rx="44" ry="22" fill="none" stroke="currentColor" stroke-width="6"/></svg>
+  <h1 class="qs-title">Quicksort</h1>
+
+  <div class="qs-input">
+    <label for="qsList">Lista</label>
+    <input id="qsList" value="2 8 7 1 3 5 6 4" inputmode="numeric" autocomplete="off" spellcheck="false" aria-describedby="qsMsg">
+    <button id="qsApply">Usar</button>
+    <button id="qsRandom">Aleatoria</button>
+  </div>
+
+  <div class="qs-board"><svg id="qsSvg" role="img" aria-label="Árbol de llamadas de quicksort"></svg></div>
+
+  <div class="qs-caption" id="qsMsg" aria-live="polite"></div>
+
+  <div class="qs-controls">
+    <button id="qsReset" title="Volver al inicio">⏮ Inicio</button>
+    <button id="qsBack" title="Paso anterior (←)">◀ Atrás</button>
+    <button id="qsNext" class="primary" title="Paso siguiente (→)">Paso ▶</button>
+    <button id="qsPlay" class="primary">▶ Reproducir</button>
+  </div>
+
+  <label class="qs-scrub">
+    Paso
+    <input type="range" id="qsFrame" min="0" max="0" value="0">
+    <output id="qsFrameOut">0 / 0</output>
+  </label>
+  <label class="qs-scrub">
+    Velocidad
+    <input type="range" id="qsSpeed" min="1" max="10" value="5">
+  </label>
+
+  <div class="qs-stats">
+    <span>Comparaciones: <b id="qsComps">0</b></span>
+    <span>Intercambios: <b id="qsSwaps">0</b></span>
+  </div>
+
+  <div class="qs-code">
+    <pre id="qsCodeQ" aria-label="Código de quicksort"></pre>
+    <pre id="qsCodeP" aria-label="Código de partition"></pre>
+  </div>
+
+  <div class="qs-legend">
+    <span style="--c: var(--qs-yellow)">Sin procesar</span>
+    <span style="--c: var(--qs-purple)">≤ pivote</span>
+    <span style="--c: var(--qs-pivot)">Pivote 🍒</span>
+    <span style="--c: var(--qs-green)">&gt; pivote</span>
+    <span style="--c: var(--qs-teal)">Ordenada</span>
   </div>
 </main>
 
@@ -241,6 +435,7 @@
 
   function resize() {
     const rect = canvas.getBoundingClientRect();
+    if (!rect.width) return; // pestaña oculta
     const dpr = window.devicePixelRatio || 1;
     canvas.width = Math.round(rect.width * dpr);
     canvas.height = Math.round(rect.height * dpr);
@@ -610,6 +805,344 @@
   new ResizeObserver(resize).observe(canvas);
   resize();
   refresh();
+})();
+</script>
+<script>
+// ===================== Pestañas =====================
+(() => {
+  'use strict';
+  const tabs = document.querySelectorAll('.tab');
+  function show(name) {
+    if (!document.getElementById('tab-' + name)) name = 'tsp';
+    for (const t of tabs) {
+      const on = t.dataset.tab === name;
+      t.setAttribute('aria-selected', on);
+      document.getElementById('tab-' + t.dataset.tab).hidden = !on;
+    }
+    document.body.classList.toggle('qs-active', name === 'qs');
+    document.title = name === 'qs' ? 'Quicksort interactivo' : 'Visualizador TSP · Vecino más cercano, 2-opt y 3-opt';
+  }
+  const fromHash = () => show(location.hash === '#quicksort' ? 'qs' : 'tsp');
+  window.addEventListener('hashchange', fromHash);
+  fromHash();
+})();
+
+// ===================== Quicksort =====================
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const ui = {
+    list: $('qsList'), apply: $('qsApply'), random: $('qsRandom'),
+    svg: $('qsSvg'), msg: $('qsMsg'),
+    reset: $('qsReset'), back: $('qsBack'), next: $('qsNext'), play: $('qsPlay'),
+    frame: $('qsFrame'), frameOut: $('qsFrameOut'), speed: $('qsSpeed'),
+    comps: $('qsComps'), swaps: $('qsSwaps'), codeQ: $('qsCodeQ'), codeP: $('qsCodeP'),
+  };
+  const MAX_N = 12;
+
+  // ---------- Código (mismo de las diapositivas + partition de Lomuto) ----------
+  const CODE_Q = [
+    'def quicksort(lista):',
+    '    if len(lista) <= 1:',
+    '        return lista',
+    '    else:',
+    '        izq, pivote, der = partition(lista)',
+    '        return quicksort(izq) + [pivote] + quicksort(der)',
+  ];
+  const CODE_P = [
+    'def partition(lista):',
+    '    pivote = lista[-1]',
+    '    i = -1',
+    '    for j in range(len(lista) - 1):',
+    '        if lista[j] <= pivote:',
+    '            i += 1',
+    '            lista[i], lista[j] = lista[j], lista[i]',
+    '    lista[i+1], lista[-1] = lista[-1], lista[i+1]',
+    '    return lista[:i+1], pivote, lista[i+2:]',
+  ];
+  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  function highlight(line) {
+    return esc(line)
+      .replace(/^def (\w+)/, 'def <span class="tk-fn">$1</span>')
+      .replace(/\b(def|if|else|return|for|in)\b/g, '<span class="tk-kw">$1</span>')
+      .replace(/\b(len|range)\b/g, '<span class="tk-bi">$1</span>')
+            .replace(/(?<!\w)(-?\d+)\b/g, '<span class="tk-num">$1</span>');
+  }
+  function renderCode(pre, lines) {
+    pre.innerHTML = lines.map(l => `<span class="line">${highlight(l)}</span>`).join('');
+  }
+  renderCode(ui.codeQ, CODE_Q);
+  renderCode(ui.codeP, CODE_P);
+  const linesQ = ui.codeQ.querySelectorAll('.line');
+  const linesP = ui.codeP.querySelectorAll('.line');
+
+  // ---------- Simulación: se precalculan todos los pasos ----------
+  // Cada llamada recursiva es un "nodo" con su rango [lo, hi] en la lista original
+  // (partition de Lomuto trabaja en el lugar, así que las posiciones se conservan).
+  const fmtList = a => '[' + a.join(', ') + ']';
+
+  function buildFrames(input) {
+    const A = input.slice();
+    const nodes = [];
+    const frames = [];
+    let comps = 0, swaps = 0, nid = 0;
+    const snap = (active, q, p, msg) => frames.push({
+      nodes: nodes.map(x => ({ ...x, cells: x.cells.slice(), swap: x.swap && x.swap.slice() })),
+      active, q, p, msg, comps, swaps,
+    });
+
+    function quicksort(lo, hi, depth, parent, side) {
+      const k = hi - lo + 1;
+      if (k <= 0) {
+        snap(parent.id, 2, -1, `quicksort([]) recibe una lista <b>vacía</b>: caso base, devuelve [].`);
+        return;
+      }
+      const node = {
+        id: nid++, lo, hi, depth, side, parent: parent ? parent.id : null,
+        parentPivot: parent ? parent.pivot : null, parentP: parent ? parent.p : null,
+        cells: A.slice(lo, hi + 1), status: 'input',
+        pivot: null, p: null, i: null, scan: null, cur: null, swap: null,
+      };
+      nodes.push(node);
+      const L = fmtList(node.cells);
+      snap(node.id, 0, -1, parent
+        ? `Llamada recursiva: <b>quicksort(${side === 'L' ? 'izq' : 'der'})</b> con ${L}.`
+        : `Llamamos a <b>quicksort</b> con la lista ${L}.`);
+      snap(node.id, 1, -1, `¿len(lista) ≤ 1? La lista tiene ${k} elemento${k === 1 ? '' : 's'}: <b>${k <= 1 ? 'sí' : 'no'}</b>.`);
+      if (k <= 1) {
+        node.status = 'done';
+        snap(node.id, 2, -1, `<b>Caso base:</b> una lista con un elemento ya está ordenada, se devuelve tal cual.`);
+        return;
+      }
+
+      // partition (Lomuto)
+      node.status = 'partition';
+      node.pivot = A[hi];
+      node.i = lo - 1;
+      node.scan = lo;
+      const pv = node.pivot;
+      snap(node.id, 4, 1, `<span class="hl">Partition</span>: el pivote 🍒 es el último elemento, <b>${pv}</b>.`);
+      snap(node.id, 4, 2, `i marca el final de la zona de elementos ≤ ${pv}. Por ahora está vacía (i = −1).`);
+      for (let j = lo; j < hi; j++) {
+        node.cur = j; node.scan = j; node.swap = null;
+        comps++;
+        const yes = A[j] <= pv;
+        snap(node.id, 4, 4, `¿lista[j] = ${A[j]} ≤ ${pv}? <b>${yes ? 'Sí' : 'No'}</b>${yes ? ': va a la zona de los menores.' : ': se queda en la zona de los mayores.'}`);
+        if (yes) {
+          node.i++;
+          const i = node.i;
+          const moved = i !== j;
+          if (moved) { [A[i], A[j]] = [A[j], A[i]]; swaps++; }
+          node.cells = A.slice(lo, hi + 1);
+          node.scan = j + 1; node.cur = null; node.swap = moved ? [i, j] : null;
+          snap(node.id, 4, moved ? 6 : 5, moved
+            ? `i avanza y se <b>intercambian</b> ${A[j]} y ${A[i]}.`
+            : `i avanza; ${A[i]} ya estaba en su zona, no hace falta moverlo.`);
+        }
+      }
+      // pivote a su lugar
+      const p = node.i + 1;
+      const moved = p !== hi;
+      if (moved) { [A[p], A[hi]] = [A[hi], A[p]]; swaps++; }
+      node.cells = A.slice(lo, hi + 1);
+      node.p = p; node.cur = null; node.scan = hi; node.status = 'partitioned';
+      node.swap = moved ? [p, hi] : null;
+      snap(node.id, 4, 7, moved
+        ? `El pivote <b>${pv}</b> se intercambia con ${A[hi]} y queda en su <b>lugar definitivo</b>.`
+        : `El pivote <b>${pv}</b> ya está en su <b>lugar definitivo</b>.`);
+      node.swap = null;
+      snap(node.id, 4, 8, `partition devuelve izq = ${fmtList(A.slice(lo, p))} (≤ ${pv}), pivote = ${pv} y der = ${fmtList(A.slice(p + 1, hi + 1))} (&gt; ${pv}).`);
+
+      quicksort(lo, p - 1, depth + 1, node, 'L');
+      quicksort(p + 1, hi, depth + 1, node, 'R');
+
+      node.status = 'done';
+      node.cells = A.slice(lo, hi + 1);
+      snap(node.id, 5, -1, `Se concatena quicksort(izq) + [${pv}] + quicksort(der) = <b>${fmtList(node.cells)}</b>. Esta sublista quedó ordenada.`);
+    }
+
+    quicksort(0, A.length - 1, 0, null, null);
+    snap(null, -1, -1, `<span class="hl">¡Y listo!</span> La lista quedó ordenada: <b>${fmtList(A)}</b>.`);
+    return frames;
+  }
+
+  // ---------- Dibujo (SVG) ----------
+  const CW = 60, CH = 56, ROWH = 122, PADX = 22, TOP = 8;
+  const C = {
+    yellow: '#ecc24a', purple: '#aaaad6', pivot: '#d9948c', green: '#5cd59f', teal: '#5f8988',
+    red: '#e2583e', ink: '#161616', dark: '#1f2b2a', blueText: '#5b7f9a', greenText: '#25a86e',
+  };
+
+  function cellColor(node, k) {
+    switch (node.status) {
+      case 'input': return C.yellow;
+      case 'partition':
+        if (k === node.hi) return C.pivot;
+        if (k <= node.i) return C.purple;
+        if (k < node.scan) return C.green;
+        return C.yellow;
+      case 'partitioned':
+        return k < node.p ? C.purple : k === node.p ? C.pivot : C.green;
+      case 'done':
+        return node.p != null && k === node.p ? C.pivot : C.teal;
+    }
+  }
+
+  // El ancho depende de n; el alto crece con la profundidad alcanzada hasta el paso actual
+  // (mínimo 2 niveles, para que el panel no salte en los primeros pasos).
+  let svgW = 0;
+  function setupSvg(n) {
+    svgW = PADX * 2 + n * CW;
+    ui.svg.style.maxWidth = (svgW * 1.15) + 'px';
+  }
+  function setSvgHeight(depth) {
+    const h = TOP + (Math.max(depth, 1) + 1) * ROWH - 18;
+    ui.svg.setAttribute('viewBox', `0 0 ${svgW} ${h}`);
+  }
+
+  const X = k => PADX + k * CW;
+  const rowY = d => TOP + d * ROWH;
+  const cellTop = d => rowY(d) + 28;
+
+  function render(frame) {
+    const out = [];
+    const byId = new Map(frame.nodes.map(n => [n.id, n]));
+
+    // Conectores (detrás de las celdas)
+    for (const node of frame.nodes) {
+      if (node.parent == null) continue;
+      const par = byId.get(node.parent);
+      const x1 = X(par.p) + CW / 2, y1 = cellTop(par.depth) + CH + 6;
+      const x2 = X(node.lo) + (node.hi - node.lo + 1) * CW / 2, y2 = rowY(node.depth) + 14;
+      out.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${C.ink}" stroke-width="4" stroke-linecap="round"/>`);
+      out.push(`<circle cx="${x2}" cy="${y2}" r="7" fill="${C.ink}"/>`);
+      const left = node.side === 'L';
+      out.push(`<text x="${x2 + (left ? -14 : 14)}" y="${y2 + 7}" text-anchor="${left ? 'end' : 'start'}" font-size="20" font-weight="900" fill="${left ? C.blueText : C.greenText}">${left ? '≤' : '&gt;'}${node.parentPivot}</text>`);
+    }
+
+    for (const node of frame.nodes) {
+      const y = cellTop(node.depth);
+      const active = node.id === frame.active;
+      // Celdas
+      for (let k = node.lo; k <= node.hi; k++) {
+        const v = node.cells[k - node.lo];
+        const x = X(k);
+        out.push(`<rect x="${x}" y="${y}" width="${CW}" height="${CH}" fill="${cellColor(node, k)}" stroke="rgba(255,255,255,.55)" stroke-width="2"/>`);
+        out.push(`<text x="${x + CW / 2}" y="${y + CH / 2 + 10}" text-anchor="middle" font-size="30" font-weight="900" fill="${C.ink}">${v}</text>`);
+      }
+      // Resaltados: celda comparada e intercambio
+      if (node.cur != null) {
+        out.push(`<rect x="${X(node.cur) + 2}" y="${y + 2}" width="${CW - 4}" height="${CH - 4}" fill="none" stroke="${C.ink}" stroke-width="4"/>`);
+      }
+      if (node.swap) {
+        for (const k of node.swap) out.push(`<rect x="${X(k) + 2}" y="${y + 2}" width="${CW - 4}" height="${CH - 4}" fill="none" stroke="${C.red}" stroke-width="4"/>`);
+        const [a, b] = node.swap.map(k => X(k) + CW / 2);
+        out.push(`<path d="M${a} ${y - 3} Q ${(a + b) / 2} ${y - 22} ${b} ${y - 3}" fill="none" stroke="${C.red}" stroke-width="3" marker-start="url(#qsArrow)" marker-end="url(#qsArrow)"/>`);
+      }
+      // Marco de la llamada activa
+      if (active) {
+        out.push(`<rect x="${X(node.lo) - 5}" y="${y - 5}" width="${(node.hi - node.lo + 1) * CW + 10}" height="${CH + 10}" fill="none" stroke="${C.red}" stroke-width="3"/>`);
+      }
+      // Marcadores i, j y pivote
+      if (active && (node.status === 'partition' || node.status === 'partitioned')) {
+        const my = y + CH + 22;
+        const pk = node.status === 'partition' ? node.hi : node.p;
+        out.push(`<text x="${X(pk) + CW / 2}" y="${my + 2}" text-anchor="middle" font-size="22">🍒</text>`);
+        if (node.status === 'partition') {
+          const ix = X(node.i) + CW / 2 - 13;
+          out.push(`<text x="${ix}" y="${my}" text-anchor="middle" font-size="19" font-weight="900" fill="#5a5aa8">i</text>`);
+          if (node.cur != null) {
+            out.push(`<text x="${X(node.cur) + CW / 2 + 13}" y="${my}" text-anchor="middle" font-size="19" font-weight="900" fill="${C.ink}">j</text>`);
+          }
+        }
+      }
+    }
+
+    ui.svg.innerHTML = `<defs><marker id="qsArrow" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="${C.red}"/></marker></defs>` + out.join('');
+  }
+
+  // ---------- Reproducción ----------
+  let frames = [], idx = 0, timer = null;
+
+  function show(i) {
+    idx = Math.max(0, Math.min(frames.length - 1, i));
+    const f = frames[idx];
+    setSvgHeight(f.seenDepth);
+    render(f);
+    ui.msg.innerHTML = f.msg;
+    linesQ.forEach((el, k) => el.classList.toggle('on', k === f.q));
+    linesP.forEach((el, k) => el.classList.toggle('on', k === f.p));
+    ui.comps.textContent = f.comps;
+    ui.swaps.textContent = f.swaps;
+    ui.frame.value = idx;
+    ui.frameOut.textContent = `${idx + 1} / ${frames.length}`;
+    ui.back.disabled = ui.reset.disabled = idx === 0;
+    ui.next.disabled = idx === frames.length - 1;
+    if (idx === frames.length - 1) pause();
+  }
+
+  const stepDelay = () => 1600 * Math.pow(0.72, Number(ui.speed.value) - 1);
+  function play() {
+    if (idx >= frames.length - 1) show(0);
+    ui.play.textContent = '⏸ Pausa';
+    const tick = () => { show(idx + 1); if (timer) timer = setTimeout(tick, stepDelay()); };
+    timer = setTimeout(tick, stepDelay());
+  }
+  function pause() {
+    clearTimeout(timer); timer = null;
+    ui.play.textContent = '▶ Reproducir';
+  }
+
+  function load(values) {
+    pause();
+    frames = buildFrames(values);
+    let seen = 0;
+    for (const f of frames) {
+      for (const n of f.nodes) seen = Math.max(seen, n.depth);
+      f.seenDepth = seen;
+    }
+    setupSvg(values.length);
+    ui.frame.max = frames.length - 1;
+    ui.list.value = values.join(' ');
+    show(0);
+  }
+
+  function parseList(text) {
+    const parts = text.trim().split(/[\s,;]+/).filter(Boolean);
+    if (parts.length < 2) return 'Escribe al menos 2 números enteros, separados por espacios o comas.';
+    if (parts.length > MAX_N) return `Usa como máximo ${MAX_N} números para que se vean bien.`;
+    const vals = parts.map(Number);
+    if (vals.some(v => !Number.isInteger(v))) return 'Sólo se aceptan números enteros (por ejemplo: 2 8 7 1 3 5 6 4).';
+    if (vals.some(v => Math.abs(v) > 99)) return 'Usa números entre −99 y 99.';
+    return vals;
+  }
+
+  function applyInput() {
+    const r = parseList(ui.list.value);
+    if (typeof r === 'string') { pause(); ui.msg.innerHTML = `<span class="hl">Ojo:</span> ${r}`; return; }
+    load(r);
+  }
+
+  ui.apply.addEventListener('click', applyInput);
+  ui.list.addEventListener('keydown', e => { if (e.key === 'Enter') applyInput(); });
+  ui.random.addEventListener('click', () => {
+    const n = 6 + Math.floor(Math.random() * 5);
+    load(Array.from({ length: n }, () => 1 + Math.floor(Math.random() * 20)));
+  });
+  ui.next.addEventListener('click', () => { pause(); show(idx + 1); });
+  ui.back.addEventListener('click', () => { pause(); show(idx - 1); });
+  ui.reset.addEventListener('click', () => { pause(); show(0); });
+  ui.play.addEventListener('click', () => (timer ? pause() : play()));
+  ui.frame.addEventListener('input', () => { pause(); show(Number(ui.frame.value)); });
+
+  document.addEventListener('keydown', e => {
+    if ($('tab-qs').hidden || e.target.matches('input, textarea, select')) return;
+    if (e.key === 'ArrowRight') { e.preventDefault(); pause(); show(idx + 1); }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); pause(); show(idx - 1); }
+    if (e.key === ' ' && !e.target.matches('button')) { e.preventDefault(); timer ? pause() : play(); }
+  });
+
+  load([2, 8, 7, 1, 3, 5, 6, 4]);
 })();
 </script>
 </body>
