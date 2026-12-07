@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Visualizador interactivo del problema del vendedor viajero (TSP): vecino más cercano y 2-opt.">
-<title>Visualizador TSP · Vecino más cercano y 2-opt</title>
+<meta name="description" content="Visualizador interactivo del problema del vendedor viajero (TSP): vecino más cercano, 2-opt y 3-opt.">
+<title>Visualizador TSP · Vecino más cercano, 2-opt y 3-opt</title>
 <style>
   :root {
     --bg: #f5f6f8;
@@ -103,7 +103,18 @@
   button:disabled { opacity: 0.45; cursor: not-allowed; }
   button:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }
 
-  #btnClear { grid-column: 1 / -1; }
+  .gen {
+    display: flex; align-items: center; gap: 8px;
+    margin-bottom: 8px;
+  }
+  .gen label { font-size: 0.9rem; color: var(--muted); }
+  .gen input {
+    font: inherit; font-size: 1rem; width: 5.5em; min-height: 46px;
+    padding: 0 10px; border: 1px solid var(--border); border-radius: 10px;
+    background: var(--card); color: var(--text); font-variant-numeric: tabular-nums;
+  }
+  .gen input:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }
+  .gen button { flex: 1; }
   .speed {
     display: flex; align-items: center; gap: 10px;
     margin-top: 14px; font-size: 0.9rem; color: var(--muted);
@@ -121,8 +132,8 @@
   }
 
   @media (min-width: 720px) {
-    .controls { grid-template-columns: repeat(5, 1fr); }
-    #btnClear { grid-column: auto; }
+    .controls { grid-template-columns: repeat(3, 1fr); }
+    .gen button { flex: 0 0 auto; }
     header h1 { font-size: 1.7rem; }
   }
   @media (max-width: 480px) {
@@ -134,27 +145,33 @@
 <main>
   <header>
     <h1>Vendedor viajero (TSP)</h1>
-    <p>Agrega ciudades tocando el lienzo, construye una ruta con el vecino más cercano y mejórala con 2-opt.</p>
+    <p>Agrega ciudades tocando el lienzo, construye una ruta con el vecino más cercano y mejórala con 2-opt o 3-opt.</p>
   </header>
 
   <section class="stats" aria-live="polite">
     <div class="stat"><div class="label">Ciudades</div><div class="value" id="statCities">0</div></div>
     <div class="stat"><div class="label">Distancia</div><div class="value" id="statDist">—</div></div>
     <div class="stat"><div class="label">Ruta inicial</div><div class="value" id="statInit">—</div></div>
-    <div class="stat"><div class="label">Mejora 2-opt</div><div class="value" id="statImp">—</div></div>
+    <div class="stat"><div class="label">Mejora</div><div class="value" id="statImp">—</div></div>
   </section>
 
   <div class="canvas-wrap">
     <canvas id="canvas" aria-label="Lienzo: toca para agregar ciudades"></canvas>
-    <div class="hint" id="hint">Toca o haz clic aquí para agregar ciudades<br>o genera 30 al azar.</div>
+    <div class="hint" id="hint">Toca o haz clic aquí para agregar ciudades<br>o genera ciudades al azar.</div>
   </div>
 
   <div class="status" id="status" aria-live="polite"></div>
 
+  <div class="gen">
+    <label for="count">Ciudades</label>
+    <input type="number" id="count" min="3" max="300" step="1" value="30" inputmode="numeric">
+    <button id="btnRandom">Generar al azar</button>
+  </div>
+
   <div class="controls">
-    <button id="btnRandom">30 al azar</button>
     <button id="btnNN" class="primary">Vecino más cercano</button>
     <button id="btn2opt" class="primary">Mejorar con 2-opt</button>
+    <button id="btn3opt" class="primary">Mejorar con 3-opt</button>
     <button id="btnStop">Detener</button>
     <button id="btnClear">Limpiar</button>
   </div>
@@ -184,7 +201,7 @@
   const ui = {
     cities: el('statCities'), dist: el('statDist'), init: el('statInit'), imp: el('statImp'),
     status: el('status'), hint: el('hint'), speed: el('speed'),
-    random: el('btnRandom'), nn: el('btnNN'), opt: el('btn2opt'), stop: el('btnStop'), clear: el('btnClear'),
+    random: el('btnRandom'), nn: el('btnNN'), opt: el('btn2opt'), opt3: el('btn3opt'), count: el('count'), stop: el('btnStop'), clear: el('btnClear'),
   };
 
   const state = {
@@ -335,6 +352,8 @@
     ui.clear.disabled = state.running || n === 0;
     ui.nn.disabled = state.running || n < 3;
     ui.opt.disabled = state.running || !state.tourClosed || n < 4;
+    ui.opt3.disabled = state.running || !state.tourClosed || n < 5;
+    ui.count.disabled = state.running;
     ui.stop.disabled = !state.running;
   }
 
@@ -367,17 +386,28 @@
     refresh();
   });
 
+  const MIN_CITIES = 3, MAX_CITIES = 300;
+  function readCount() {
+    let v = Math.round(Number(ui.count.value));
+    if (!Number.isFinite(v)) v = 30;
+    v = Math.min(MAX_CITIES, Math.max(MIN_CITIES, v));
+    ui.count.value = v;
+    return v;
+  }
+  ui.count.addEventListener('keydown', e => { if (e.key === 'Enter') ui.random.click(); });
+
   ui.random.addEventListener('click', () => {
     stop();
     resetTour();
     state.cities = [];
-    for (let i = 0; i < 30; i++) {
+    const total = readCount();
+    for (let i = 0; i < total; i++) {
       state.cities.push({
         x: MARGIN + Math.random() * (W - 2 * MARGIN),
         y: MARGIN + Math.random() * (H - 2 * MARGIN),
       });
     }
-    setStatus('Se generaron 30 ciudades al azar.');
+    setStatus(`Se generaron ${total} ciudades al azar.`);
     refresh();
   });
 
@@ -393,7 +423,7 @@
     const wasBuilding = !state.tourClosed;
     stop();
     if (wasBuilding) resetTour();
-    setStatus(wasBuilding ? 'Construcción detenida.' : '2-opt detenido. Puedes continuar mejorando.');
+    setStatus(wasBuilding ? 'Construcción detenida.' : 'Mejora detenida. Puedes continuar con 2-opt o 3-opt.');
     refresh();
   });
 
@@ -436,71 +466,144 @@
       state.current = null;
       state.initialDist = tourLength(state.tour);
       state.running = false;
-      setStatus(`Ruta construida: ${fmt(state.initialDist)}. Ahora prueba “Mejorar con 2-opt”.`);
+      setStatus(`Ruta construida: ${fmt(state.initialDist)}. Ahora prueba 2-opt o 3-opt.`);
       refresh();
     } catch { /* cancelado */ }
   });
 
-  // ---------- 2-opt ----------
-  // Busca la primera mejora: quitar aristas (a,b) y (c,e) y reconectar como (a,c) y (b,e),
-  // invirtiendo el tramo b..c.
-  function findImprovement(tour, from) {
-    const n = tour.length;
+  // ---------- Búsqueda local (2-opt y 3-opt) ----------
+  // Cada búsqueda devuelve la primera mejora encontrada como
+  // { delta, pos, tour (nueva ruta), removed, added } o null si la ruta es localmente óptima.
+
+  let D = null, DN = 0; // matriz de distancias (se calcula al iniciar cada mejora)
+  function buildMatrix() {
+    const n = state.cities.length;
+    DN = n; D = new Float64Array(n * n);
+    for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) D[a * n + b] = D[b * n + a] = d(a, b);
+  }
+  const dm = (a, b) => D[a * DN + b];
+  const EPS = 1e-9;
+
+  // Deja sólo las aristas que realmente cambian (una arista puede salir y volver a entrar).
+  function diffEdges(removed, added) {
+    const key = ([a, b]) => (a < b ? a + ',' + b : b + ',' + a);
+    const r = new Set(removed.map(key)), ad = new Set(added.map(key));
+    return {
+      removed: removed.filter(e => !ad.has(key(e))),
+      added: added.filter(e => !r.has(key(e))),
+    };
+  }
+
+  // 2-opt: quitar (a,b) y (c,e), reconectar como (a,c) y (b,e) invirtiendo el tramo b..c.
+  function find2opt(t, from) {
+    const n = t.length;
     for (let k = 0; k < n - 1; k++) {
       const i = (from + k) % (n - 1);
-      const a = tour[i], b = tour[i + 1];
+      const a = t[i], b = t[i + 1];
       for (let j = i + 2; j < n; j++) {
         if (i === 0 && j === n - 1) continue; // aristas adyacentes
-        const c = tour[j], e = tour[(j + 1) % n];
-        const delta = d(a, c) + d(b, e) - d(a, b) - d(c, e);
-        if (delta < -1e-9) return { i, j, a, b, c, e, delta };
+        const c = t[j], e = t[(j + 1) % n];
+        const delta = dm(a, c) + dm(b, e) - dm(a, b) - dm(c, e);
+        if (delta < -EPS) {
+          const tour = t.slice();
+          for (let l = i + 1, r = j; l < r; l++, r--) [tour[l], tour[r]] = [tour[r], tour[l]];
+          return { delta, pos: i + 1, tour, removed: [[a, b], [c, e]], added: [[a, c], [b, e]] };
+        }
       }
     }
     return null;
   }
 
-  ui.opt.addEventListener('click', async () => {
-    if (!state.tourClosed || state.cities.length < 4) return;
+  // 3-opt: quitar tres aristas (a,b), (c,d), (e,f) que parten la ruta en A | B | C | resto,
+  // y probar las 7 formas de volver a unir los tramos (3 son movimientos 2-opt, 4 son 3-opt puros).
+  // Notación: B' = tramo B invertido.
+  const CASES3 = [
+    // [nombre, nuevas aristas (a,b,c,d,e,f) => pares, construir(A,B,C)]
+    ["A B' C",   (a,b,c,d,e,f) => [[a,c],[b,d],[e,f]], (B,C) => [...rev(B), ...C]],
+    ["A B C'",   (a,b,c,d,e,f) => [[a,b],[c,e],[d,f]], (B,C) => [...B, ...rev(C)]],
+    ["A C' B'",  (a,b,c,d,e,f) => [[a,e],[d,c],[b,f]], (B,C) => [...rev(C), ...rev(B)]],
+    ["A B' C'",  (a,b,c,d,e,f) => [[a,c],[b,e],[d,f]], (B,C) => [...rev(B), ...rev(C)]],
+    ["A C B",    (a,b,c,d,e,f) => [[a,d],[e,b],[c,f]], (B,C) => [...C, ...B]],
+    ["A C' B",   (a,b,c,d,e,f) => [[a,e],[d,b],[c,f]], (B,C) => [...rev(C), ...B]],
+    ["A C B'",   (a,b,c,d,e,f) => [[a,d],[e,c],[b,f]], (B,C) => [...C, ...rev(B)]],
+  ];
+  const rev = arr => arr.slice().reverse();
+
+  function find3opt(t, from) {
+    const n = t.length;
+    const m = n - 2;
+    for (let s = 0; s < m; s++) {
+      const i = (from + s) % m;
+      const a = t[i], b = t[i + 1], dab = dm(a, b);
+      for (let j = i + 1; j < n - 1; j++) {
+        const c = t[j], dd = t[j + 1], dcd = dm(c, dd);
+        for (let k = j + 1; k < n; k++) {
+          const e = t[k], f = t[(k + 1) % n];
+          const old = dab + dcd + dm(e, f);
+          for (const [name, edges, build] of CASES3) {
+            const ne = edges(a, b, c, dd, e, f);
+            const delta = dm(ne[0][0], ne[0][1]) + dm(ne[1][0], ne[1][1]) + dm(ne[2][0], ne[2][1]) - old;
+            if (delta < -EPS) {
+              const B = t.slice(i + 1, j + 1), C = t.slice(j + 1, k + 1);
+              const tour = [...t.slice(0, i + 1), ...build(B, C), ...t.slice(k + 1)];
+              return { delta, pos: i + 1, tour, name, removed: [[a, b], [c, dd], [e, f]], added: ne };
+            }
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  async function runLocalSearch(label, find, minCities) {
+    if (!state.tourClosed || state.cities.length < minCities) return;
     stop();
     const id = state.runId;
     state.running = true;
+    buildMatrix();
     refresh();
 
-    let swaps = 0, from = 0;
+    let moves = 0, from = 0;
     try {
       while (true) {
-        const m = findImprovement(state.tour, from);
-        if (!m) break;
-        swaps++;
-        setStatus(`2-opt: cambio #${swaps}, ahorra ${fmt(-m.delta)}.`);
+        setStatus(moves ? `${label}: cambio #${moves} listo, buscando otro…` : `${label}: buscando mejoras…`);
+        await sleep(0, id); // deja que se actualice la pantalla antes de buscar
+        const mv = find(state.tour, from);
+        if (!mv) break;
+        moves++;
+        const { removed, added } = diffEdges(mv.removed, mv.added);
+        const kind = removed.length === 3 ? ' (3 aristas)' : removed.length === 2 ? ' (2 aristas)' : '';
+        setStatus(`${label}: cambio #${moves}${kind}, ahorra ${fmt(-mv.delta)}.`);
 
         // 1) Mostrar las aristas que se van a quitar
-        state.highlight = { removed: [[m.a, m.b], [m.c, m.e]] };
+        state.highlight = { removed };
         draw();
         await sleep(delay(120), id);
 
-        // 2) Aplicar el cambio (invertir tramo) y mostrar las nuevas aristas
-        const t = state.tour;
-        for (let l = m.i + 1, r = m.j; l < r; l++, r--) [t[l], t[r]] = [t[r], t[l]];
-        state.highlight = { added: [[m.a, m.c], [m.b, m.e]] };
+        // 2) Aplicar el cambio y mostrar las nuevas aristas
+        state.tour = mv.tour;
+        state.highlight = { added };
         updateStats();
         draw();
         await sleep(delay(160), id);
 
         state.highlight = null;
         draw();
-        from = m.i + 1;
+        from = mv.pos;
       }
       state.running = false;
       state.highlight = null;
       const cur = tourLength(state.tour);
       const pct = ((state.initialDist - cur) / state.initialDist) * 100;
-      setStatus(swaps
-        ? `2-opt terminó tras ${swaps} cambio${swaps === 1 ? '' : 's'}: ruta localmente óptima (${pct.toFixed(1)}% mejor).`
-        : 'La ruta ya es óptima para 2-opt: no hay cruces que mejorar.');
+      setStatus(moves
+        ? `${label} terminó tras ${moves} cambio${moves === 1 ? '' : 's'}: ruta localmente óptima (${pct.toFixed(1)}% mejor que la inicial).`
+        : `La ruta ya es óptima para ${label}: no hay cambios que la mejoren.`);
       refresh();
     } catch { /* cancelado */ }
-  });
+  }
+
+  ui.opt.addEventListener('click', () => runLocalSearch('2-opt', find2opt, 4));
+  ui.opt3.addEventListener('click', () => runLocalSearch('3-opt', find3opt, 5));
 
   // ---------- Inicio ----------
   loadColors();
