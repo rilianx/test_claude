@@ -289,6 +289,7 @@
     .qs-input input { flex-basis: 180px; }
     .qs-input button { flex: 0 0 auto; }
     .qs-controls { grid-template-columns: repeat(4, minmax(0, 160px)); justify-content: center; }
+    #qsPControls .qs-controls { grid-template-columns: repeat(4, minmax(0, 170px)); }
   }
 </style>
 </head>
@@ -360,7 +361,7 @@
     <button id="qsModePractice" aria-pressed="false">✋ Practicar</button>
   </div>
   <p class="qs-help" id="qsHelp" hidden>
-    <b>Tu turno:</b> haz tú los movimientos de <b>partition</b>. Si <b>lista[j] ≤ pivote</b>, haz clic en la celda <b>i+1</b> y luego en la celda <b>j</b> para intercambiarlas (si son la misma celda, dos clics sobre ella). Si no, pulsa <b>«Avanzar j»</b>. Cuando j termina, intercambia el pivote 🍒 con la celda <b>i+1</b>. Un movimiento equivocado cuenta como error.
+    <b>Tu turno:</b> haz tú los movimientos de <b>partition</b>, igual que el código. Si <b>lista[j] ≤ pivote</b>: pulsa <b>«Avanzar i»</b>, luego intercambia lista[i] con lista[j] (clic en las dos celdas) y pulsa <b>«Avanzar j»</b>. Si no, sólo <b>«Avanzar j»</b>. Cuando j termina, intercambia el pivote 🍒 con la celda <b>i+1</b>. Un movimiento equivocado cuenta como error.
   </p>
 
   <div class="qs-board"><svg id="qsSvg" role="img" aria-label="Árbol de llamadas de quicksort"></svg></div>
@@ -369,7 +370,8 @@
 
   <div id="qsPControls" hidden>
     <div class="qs-controls">
-      <button id="qsPRestart">⏮ Empezar de nuevo</button>
+      <button id="qsPRestart">⏮ Reiniciar</button>
+      <button id="qsPAdvI" class="primary">Avanzar i ▶</button>
       <button id="qsPAdvance" class="primary">Avanzar j ▶</button>
       <button id="qsPRetry" class="primary" hidden>↺ Reintentar</button>
       <button id="qsPCont">Continuar ▶</button>
@@ -960,41 +962,53 @@
       const pv = node.pivot;
       snap(node.id, 4, 1, `<span class="hl">Partition</span>: el pivote 🍒 es el último elemento, <b>${pv}</b>.`);
       snap(node.id, 4, 2, `i marca el final de la zona de elementos ≤ ${pv}. Por ahora está vacía (i = −1).`);
+      // Movimientos (como en el código): avanzar i, intercambiar lista[i] con lista[j], avanzar j.
+      // ask es la lista de movimientos aceptados en cada paso; skip = cuántos pasos se avanza.
       for (let j = lo; j < hi; j++) {
-        node.cur = j; node.scan = j; node.swap = null;
+        node.cur = j; node.scan = j; node.swap = null; node.iPending = false;
         comps++;
         const yes = A[j] <= pv;
-        const ni = node.i + 1;
-        snap(node.id, 4, 4, `¿lista[j] = ${A[j]} ≤ ${pv}? <b>${yes ? 'Sí' : 'No'}</b>${yes ? ': va a la zona de los menores.' : ': se queda en la zona de los mayores.'}`, {
-          ask: yes ? { type: 'swap', a: ni, b: j } : { type: 'advance' },
+        snap(node.id, 4, 4, `¿lista[j] = ${A[j]} ≤ ${pv}? <b>${yes ? 'Sí' : 'No'}</b>${yes ? ': i avanza para hacerle espacio en la zona de los menores.' : ': se queda en la zona de los mayores y j avanza.'}`, {
+          ask: [yes ? { type: 'advI' } : { type: 'advJ' }],
           pmsg: `j apunta a <b>${A[j]}</b> y el pivote es <b>${pv}</b>. ¿Qué movimiento corresponde?`,
           why: yes
-            ? (ni === j
-              ? `${A[j]} ≤ ${pv}, así que i avanza y se intercambia lista[i] con lista[j]; aquí i y j son la misma celda: había que hacer <b>dos clics sobre el ${A[j]}</b>.`
-              : `${A[j]} ≤ ${pv}, así que i avanza y había que <b>intercambiar el ${A[j]} con el ${A[ni]}</b> (la celda i+1).`)
-            : `${A[j]} &gt; ${pv}: no se mueve nada, había que pulsar <b>«Avanzar j»</b>.`,
+            ? `${A[j]} ≤ ${pv}, así que primero había que <b>avanzar i</b> (i += 1).`
+            : `${A[j]} &gt; ${pv}: se queda en la zona de los mayores, había que <b>avanzar j</b>.`,
         });
-        if (yes) {
-          node.i++;
-          const i = node.i;
-          const moved = i !== j;
-          if (moved) { [A[i], A[j]] = [A[j], A[i]]; swaps++; }
-          node.cells = A.slice(lo, hi + 1);
-          node.scan = j + 1; node.cur = null; node.swap = moved ? [i, j] : null;
-          snap(node.id, 4, moved ? 6 : 5, moved
-            ? `i avanza y se <b>intercambian</b> ${A[j]} y ${A[i]}.`
-            : `i avanza; ${A[i]} ya estaba en su zona, no hace falta moverlo.`);
-        }
+        if (!yes) continue;
+
+        node.i++; node.iPending = true;
+        const i = node.i, same = i === j;
+        snap(node.id, 4, 5, same
+          ? `i avanza y queda en la misma celda que j: el intercambio no cambia nada.`
+          : `i avanza. Ahora se intercambian lista[i] = ${A[i]} y lista[j] = ${A[j]}.`, {
+          ask: same ? [{ type: 'swap', a: i, b: j }, { type: 'advJ', skip: 2 }] : [{ type: 'swap', a: i, b: j }],
+          pmsg: `i avanzó. ¿Qué movimiento sigue?`,
+          why: same
+            ? `i y j apuntan a la misma celda: el intercambio no cambia nada, así que podías hacer <b>dos clics sobre el ${A[j]}</b> o directamente <b>avanzar j</b>.`
+            : `después de avanzar i hay que <b>intercambiar lista[i] = ${A[i]} con lista[j] = ${A[j]}</b> (clic en ambas celdas).`,
+        });
+
+        if (!same) { [A[i], A[j]] = [A[j], A[i]]; swaps++; }
+        node.cells = A.slice(lo, hi + 1);
+        node.iPending = false; node.scan = j + 1; node.swap = same ? null : [i, j];
+        snap(node.id, 4, 6, same
+          ? `Intercambiar ${A[i]} consigo mismo no cambia nada.`
+          : `Se <b>intercambian</b> ${A[j]} y ${A[i]}: el ${A[i]} entra a la zona de los menores.`, {
+          ask: [{ type: 'advJ' }],
+          pmsg: `Intercambio hecho. ¿Qué movimiento sigue?`,
+          why: `el ${A[i]} ya quedó en la zona de los menores: ahora había que <b>avanzar j</b>.`,
+        });
       }
       // pivote a su lugar
       const p = node.i + 1;
       node.cur = null; node.swap = null; node.scan = hi;
       snap(node.id, 4, 3, `j terminó de recorrer la lista. El pivote 🍒 debe ir a la posición i+1.`, {
-        ask: { type: 'swap', a: p, b: hi },
+        ask: [{ type: 'swap', a: p, b: hi }],
         pmsg: `j terminó de recorrer la lista. Ahora coloca el pivote 🍒 <b>${pv}</b> en su lugar definitivo.`,
         why: p === hi
           ? `el pivote ya está en la posición i+1: había que hacer <b>dos clics sobre el ${pv}</b>.`
-          : `el pivote se intercambia con la celda i+1: había que <b>intercambiar el ${pv} con el ${A[p]}</b>.`,
+          : `j ya terminó, ahora el pivote se intercambia con la celda i+1: había que <b>intercambiar el ${pv} con el ${A[p]}</b>.`,
       });
       const moved = p !== hi;
       if (moved) { [A[p], A[hi]] = [A[hi], A[p]]; swaps++; }
@@ -1021,7 +1035,7 @@
   }
 
   // ---------- Dibujo (SVG) ----------
-  const CW = 60, CH = 56, ROWH = 122, PADX = 22, TOP = 8;
+  const CW = 60, CH = 56, ROWH = 122, PADX = 30, TOP = 8;
   const C = {
     yellow: '#ecc24a', purple: '#aaaad6', pivot: '#d9948c', green: '#5cd59f', teal: '#5f8988',
     red: '#e2583e', ink: '#161616', dark: '#1f2b2a', blueText: '#5b7f9a', greenText: '#25a86e',
@@ -1032,7 +1046,7 @@
       case 'input': return C.yellow;
       case 'partition':
         if (k === node.hi) return C.pivot;
-        if (k <= node.i) return C.purple;
+        if (k <= node.i - (node.iPending ? 1 : 0)) return C.purple;
         if (k < node.scan) return C.green;
         return C.yellow;
       case 'partitioned':
@@ -1121,7 +1135,7 @@
         const pk = node.status === 'partition' ? node.hi : node.p;
         out.push(`<text x="${X(pk) + CW / 2}" y="${my + 2}" text-anchor="middle" font-size="22" pointer-events="none">🍒</text>`);
         if (node.status === 'partition') {
-          const ix = X(node.i) + CW / 2 - 13;
+          const ix = node.i < node.lo ? X(node.lo) - 12 : X(node.i) + CW / 2 - 13; // i = −1: a la izquierda
           out.push(`<text x="${ix}" y="${my}" text-anchor="middle" font-size="19" font-weight="900" fill="#5a5aa8">i</text>`);
           if (node.cur != null) {
             out.push(`<text x="${X(node.cur) + CW / 2 + 13}" y="${my}" text-anchor="middle" font-size="19" font-weight="900" fill="${C.ink}">j</text>`);
@@ -1180,7 +1194,7 @@
     }
     ui.pErrors.textContent = pr.errors;
     ui.pHits.textContent = pr.hits;
-    ui.pAdvance.disabled = !ask;
+    ui.pAdvance.disabled = ui.pAdvI.disabled = !ask;
     ui.pCont.disabled = !!f.ask || pr.failed || idx === frames.length - 1;
     ui.pRetry.hidden = !pr.failed;
     ui.pCont.hidden = pr.failed;
@@ -1196,18 +1210,18 @@
 
   function practiceAnswer(move) {
     if (!waiting()) return;
-    const ask = frames[idx].ask;
-    const ok = ask.type === move.type &&
-      (move.type === 'advance' || (Math.min(move.a, move.b) === Math.min(ask.a, ask.b) && Math.max(move.a, move.b) === Math.max(ask.a, ask.b)));
+    const same = (m, a) => m.type === a.type && (m.type !== 'swap' ||
+      (Math.min(m.a, m.b) === Math.min(a.a, a.b) && Math.max(m.a, m.b) === Math.max(a.a, a.b)));
+    const hit = frames[idx].ask.find(a => same(move, a));
     pr.sel = null;
-    if (ok) {
+    if (hit) {
       pr.hits++;
       pr.feedback = '✓ ¡Correcto!';
-      show(idx + 1);
+      show(idx + (hit.skip || 1));
       practiceRun();
     } else {
       pr.errors++;
-      pr.failed = (move.type === 'advance' ? 'No correspondía avanzar: ' : 'Ese intercambio no corresponde: ') + frames[idx].why;
+      pr.failed = { advI: 'No correspondía avanzar i: ', advJ: 'No correspondía avanzar j: ', swap: 'Ese intercambio no corresponde: ' }[move.type] + frames[idx].why;
       pr.wrong = move.type === 'swap' ? [move.a, move.b] : null;
       show(idx);
     }
@@ -1298,14 +1312,15 @@
   Object.assign(ui, {
     modeWatch: $('qsModeWatch'), modePractice: $('qsModePractice'), help: $('qsHelp'),
     wControls: $('qsWControls'), pControls: $('qsPControls'), pStats: $('qsPStats'),
-    pRestart: $('qsPRestart'), pAdvance: $('qsPAdvance'), pRetry: $('qsPRetry'), pCont: $('qsPCont'),
+    pRestart: $('qsPRestart'), pAdvance: $('qsPAdvance'), pRetry: $('qsPRetry'), pCont: $('qsPCont'), pAdvI: $('qsPAdvI'),
     pErrors: $('qsErrors'), pHits: $('qsHits'),
   });
   ui.modeWatch.addEventListener('click', () => setMode('watch'));
   ui.modePractice.addEventListener('click', () => setMode('practice'));
   ui.pRestart.addEventListener('click', practiceStart);
   ui.pRetry.addEventListener('click', practiceRetry);
-  ui.pAdvance.addEventListener('click', () => practiceAnswer({ type: 'advance' }));
+  ui.pAdvance.addEventListener('click', () => practiceAnswer({ type: 'advJ' }));
+  ui.pAdvI.addEventListener('click', () => practiceAnswer({ type: 'advI' }));
   ui.pCont.addEventListener('click', () => { if (!frames[idx].ask) { pr.feedback = ''; show(idx + 1); practiceRun(); } });
   ui.svg.addEventListener('click', e => {
     const cell = e.target.closest('[data-k]');
