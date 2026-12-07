@@ -236,6 +236,19 @@
   .qs-caption b { font-weight: 800; }
   .qs-caption .hl { color: var(--qs-red); font-weight: 800; }
 
+  .qs-mode { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+  .qs .qs-mode button[aria-pressed="true"] { background: var(--qs-dark); color: #fff; }
+  .qs-help {
+    margin: 0 0 10px; padding: 10px 12px; background: #fffdf9;
+    border: 2px dashed var(--qs-dark); font-size: 0.98rem; line-height: 1.45;
+  }
+  .qs-help[hidden], #qsPControls[hidden], #qsWControls[hidden], #qsPStats[hidden] { display: none; }
+  .qs-caption.ok { border-color: #25a86e; }
+  .qs-caption.bad { border-color: var(--qs-red); background: #fff1ed; }
+  .qs-caption .good { color: #1d8a5a; font-weight: 800; }
+  #qsSvg.picking .qs-cell { cursor: pointer; }
+  #qsSvg.picking .qs-cell:hover { filter: brightness(1.08); }
+  #qsPRetry[hidden], #qsPCont[hidden] { display: none; }
   .qs-controls {
     display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;
   }
@@ -342,10 +355,28 @@
     <button id="qsRandom">Aleatoria</button>
   </div>
 
+  <div class="qs-mode" role="group" aria-label="Modo">
+    <button id="qsModeWatch" aria-pressed="true">👀 Ver</button>
+    <button id="qsModePractice" aria-pressed="false">✋ Practicar</button>
+  </div>
+  <p class="qs-help" id="qsHelp" hidden>
+    <b>Tu turno:</b> haz tú los movimientos de <b>partition</b>. Si <b>lista[j] ≤ pivote</b>, haz clic en la celda <b>i+1</b> y luego en la celda <b>j</b> para intercambiarlas (si son la misma celda, dos clics sobre ella). Si no, pulsa <b>«Avanzar j»</b>. Cuando j termina, intercambia el pivote 🍒 con la celda <b>i+1</b>. Un movimiento equivocado cuenta como error.
+  </p>
+
   <div class="qs-board"><svg id="qsSvg" role="img" aria-label="Árbol de llamadas de quicksort"></svg></div>
 
   <div class="qs-caption" id="qsMsg" aria-live="polite"></div>
 
+  <div id="qsPControls" hidden>
+    <div class="qs-controls">
+      <button id="qsPRestart">⏮ Empezar de nuevo</button>
+      <button id="qsPAdvance" class="primary">Avanzar j ▶</button>
+      <button id="qsPRetry" class="primary" hidden>↺ Reintentar</button>
+      <button id="qsPCont">Continuar ▶</button>
+    </div>
+  </div>
+
+  <div id="qsWControls">
   <div class="qs-controls">
     <button id="qsReset" title="Volver al inicio">⏮ Inicio</button>
     <button id="qsBack" title="Paso anterior (←)">◀ Atrás</button>
@@ -358,6 +389,7 @@
     <input type="range" id="qsFrame" min="0" max="0" value="0">
     <output id="qsFrameOut">0 / 0</output>
   </label>
+  </div>
   <label class="qs-scrub">
     Velocidad
     <input type="range" id="qsSpeed" min="1" max="10" value="5">
@@ -366,6 +398,7 @@
   <div class="qs-stats">
     <span>Comparaciones: <b id="qsComps">0</b></span>
     <span>Intercambios: <b id="qsSwaps">0</b></span>
+    <span id="qsPStats" hidden>Aciertos: <b id="qsHits">0</b> &nbsp; Errores: <b id="qsErrors">0</b></span>
   </div>
 
   <div class="qs-code">
@@ -886,9 +919,13 @@
     const nodes = [];
     const frames = [];
     let comps = 0, swaps = 0, nid = 0;
-    const snap = (active, q, p, msg) => frames.push({
+    // extra (opcional): { ask, pmsg, why } para el modo práctica.
+    //   ask: movimiento que el usuario debe hacer para pasar al siguiente paso
+    //        ({type:'swap', a, b} o {type:'advance'}); pmsg: texto que se muestra en vez de msg
+    //        (sin revelar la respuesta); why: explicación si se equivoca.
+    const snap = (active, q, p, msg, extra) => frames.push({
       nodes: nodes.map(x => ({ ...x, cells: x.cells.slice(), swap: x.swap && x.swap.slice() })),
-      active, q, p, msg, comps, swaps,
+      active, q, p, msg, comps, swaps, ...extra,
     });
 
     function quicksort(lo, hi, depth, parent, side) {
@@ -927,7 +964,16 @@
         node.cur = j; node.scan = j; node.swap = null;
         comps++;
         const yes = A[j] <= pv;
-        snap(node.id, 4, 4, `¿lista[j] = ${A[j]} ≤ ${pv}? <b>${yes ? 'Sí' : 'No'}</b>${yes ? ': va a la zona de los menores.' : ': se queda en la zona de los mayores.'}`);
+        const ni = node.i + 1;
+        snap(node.id, 4, 4, `¿lista[j] = ${A[j]} ≤ ${pv}? <b>${yes ? 'Sí' : 'No'}</b>${yes ? ': va a la zona de los menores.' : ': se queda en la zona de los mayores.'}`, {
+          ask: yes ? { type: 'swap', a: ni, b: j } : { type: 'advance' },
+          pmsg: `j apunta a <b>${A[j]}</b> y el pivote es <b>${pv}</b>. ¿Qué movimiento corresponde?`,
+          why: yes
+            ? (ni === j
+              ? `${A[j]} ≤ ${pv}, así que i avanza y se intercambia lista[i] con lista[j]; aquí i y j son la misma celda: había que hacer <b>dos clics sobre el ${A[j]}</b>.`
+              : `${A[j]} ≤ ${pv}, así que i avanza y había que <b>intercambiar el ${A[j]} con el ${A[ni]}</b> (la celda i+1).`)
+            : `${A[j]} &gt; ${pv}: no se mueve nada, había que pulsar <b>«Avanzar j»</b>.`,
+        });
         if (yes) {
           node.i++;
           const i = node.i;
@@ -942,6 +988,14 @@
       }
       // pivote a su lugar
       const p = node.i + 1;
+      node.cur = null; node.swap = null; node.scan = hi;
+      snap(node.id, 4, 3, `j terminó de recorrer la lista. El pivote 🍒 debe ir a la posición i+1.`, {
+        ask: { type: 'swap', a: p, b: hi },
+        pmsg: `j terminó de recorrer la lista. Ahora coloca el pivote 🍒 <b>${pv}</b> en su lugar definitivo.`,
+        why: p === hi
+          ? `el pivote ya está en la posición i+1: había que hacer <b>dos clics sobre el ${pv}</b>.`
+          : `el pivote se intercambia con la celda i+1: había que <b>intercambiar el ${pv} con el ${A[p]}</b>.`,
+      });
       const moved = p !== hi;
       if (moved) { [A[p], A[hi]] = [A[hi], A[p]]; swaps++; }
       node.cells = A.slice(lo, hi + 1);
@@ -1004,8 +1058,18 @@
   const rowY = d => TOP + d * ROWH;
   const cellTop = d => rowY(d) + 28;
 
-  function render(frame) {
+  // opts: { sel: celda elegida, wrong: [a,b] intercambio errado, clickable: bool }
+  function render(frame, opts = {}) {
     const out = [];
+    if (opts.wrong) {
+      frame = { ...frame, nodes: frame.nodes.map(n => {
+        if (n.id !== frame.active) return n;
+        const cells = n.cells.slice();
+        const [a, b] = opts.wrong;
+        [cells[a - n.lo], cells[b - n.lo]] = [cells[b - n.lo], cells[a - n.lo]];
+        return { ...n, cells, swap: [a, b], cur: null };
+      }) };
+    }
     const byId = new Map(frame.nodes.map(n => [n.id, n]));
 
     // Conectores (detrás de las celdas)
@@ -1027,8 +1091,9 @@
       for (let k = node.lo; k <= node.hi; k++) {
         const v = node.cells[k - node.lo];
         const x = X(k);
-        out.push(`<rect x="${x}" y="${y}" width="${CW}" height="${CH}" fill="${cellColor(node, k)}" stroke="rgba(255,255,255,.55)" stroke-width="2"/>`);
-        out.push(`<text x="${x + CW / 2}" y="${y + CH / 2 + 10}" text-anchor="middle" font-size="30" font-weight="900" fill="${C.ink}">${v}</text>`);
+        const click = active && opts.clickable ? ` data-k="${k}" class="qs-cell"` : '';
+        out.push(`<rect x="${x}" y="${y}" width="${CW}" height="${CH}" fill="${cellColor(node, k)}" stroke="rgba(255,255,255,.55)" stroke-width="2"${click}/>`);
+        out.push(`<text x="${x + CW / 2}" y="${y + CH / 2 + 10}" text-anchor="middle" font-size="30" font-weight="900" fill="${C.ink}" pointer-events="none">${v}</text>`);
       }
       // Resaltados: celda comparada e intercambio
       if (node.cur != null) {
@@ -1039,6 +1104,13 @@
         const [a, b] = node.swap.map(k => X(k) + CW / 2);
         out.push(`<path d="M${a} ${y - 3} Q ${(a + b) / 2} ${y - 22} ${b} ${y - 3}" fill="none" stroke="${C.red}" stroke-width="3" marker-start="url(#qsArrow)" marker-end="url(#qsArrow)"/>`);
       }
+      if (active && opts.sel != null) {
+        out.push(`<rect x="${X(opts.sel) + 3}" y="${y + 3}" width="${CW - 6}" height="${CH - 6}" fill="rgba(47,111,214,.18)" stroke="#2f6fd6" stroke-width="5" pointer-events="none"/>`);
+      }
+      if (active && opts.wrong) {
+        const [a, b] = opts.wrong.map(k => X(k) + CW / 2);
+        for (const cx of new Set([a, b])) out.push(`<text x="${cx}" y="${y - 8}" text-anchor="middle" font-size="26" font-weight="900" fill="${C.red}">✗</text>`);
+      }
       // Marco de la llamada activa
       if (active) {
         out.push(`<rect x="${X(node.lo) - 5}" y="${y - 5}" width="${(node.hi - node.lo + 1) * CW + 10}" height="${CH + 10}" fill="none" stroke="${C.red}" stroke-width="3"/>`);
@@ -1047,7 +1119,7 @@
       if (active && (node.status === 'partition' || node.status === 'partitioned')) {
         const my = y + CH + 22;
         const pk = node.status === 'partition' ? node.hi : node.p;
-        out.push(`<text x="${X(pk) + CW / 2}" y="${my + 2}" text-anchor="middle" font-size="22">🍒</text>`);
+        out.push(`<text x="${X(pk) + CW / 2}" y="${my + 2}" text-anchor="middle" font-size="22" pointer-events="none">🍒</text>`);
         if (node.status === 'partition') {
           const ix = X(node.i) + CW / 2 - 13;
           out.push(`<text x="${ix}" y="${my}" text-anchor="middle" font-size="19" font-weight="900" fill="#5a5aa8">i</text>`);
@@ -1064,12 +1136,24 @@
   // ---------- Reproducción ----------
   let frames = [], idx = 0, timer = null;
 
+  // Modo práctica
+  let mode = 'watch';
+  const pr = { sel: null, failed: false, wrong: null, errors: 0, hits: 0, feedback: '' };
+  const practicing = () => mode === 'practice';
+  const waiting = () => practicing() && !pr.failed && frames[idx] && frames[idx].ask;
+
+  function setCaption(html, kind) {
+    ui.msg.innerHTML = html;
+    ui.msg.classList.toggle('ok', kind === 'ok');
+    ui.msg.classList.toggle('bad', kind === 'bad');
+  }
+
   function show(i) {
     idx = Math.max(0, Math.min(frames.length - 1, i));
     const f = frames[idx];
     setSvgHeight(f.seenDepth);
-    render(f);
-    ui.msg.innerHTML = f.msg;
+    if (practicing()) { renderPractice(); }
+    else { render(f); setCaption(f.msg); }
     linesQ.forEach((el, k) => el.classList.toggle('on', k === f.q));
     linesP.forEach((el, k) => el.classList.toggle('on', k === f.p));
     ui.comps.textContent = f.comps;
@@ -1081,6 +1165,81 @@
     if (idx === frames.length - 1) pause();
   }
 
+  function renderPractice() {
+    const f = frames[idx];
+    const ask = f.ask && !pr.failed;
+    render(f, { sel: pr.sel, wrong: pr.wrong, clickable: !!ask });
+    if (pr.failed) {
+      setCaption(`<span class="hl">✗ Movimiento incorrecto.</span> ${pr.failed}`, 'bad');
+    } else if (ask) {
+      setCaption((pr.feedback ? `<span class="good">${pr.feedback}</span> ` : '') + f.pmsg, pr.feedback ? 'ok' : null);
+    } else if (idx === frames.length - 1) {
+      setCaption(`${f.msg} Terminaste con <b>${pr.errors}</b> error${pr.errors === 1 ? '' : 'es'} y ${pr.hits} movimientos correctos.`, pr.errors ? null : 'ok');
+    } else {
+      setCaption((pr.feedback ? `<span class="good">${pr.feedback}</span> ` : '') + f.msg, pr.feedback ? 'ok' : null);
+    }
+    ui.pErrors.textContent = pr.errors;
+    ui.pHits.textContent = pr.hits;
+    ui.pAdvance.disabled = !ask;
+    ui.pCont.disabled = !!f.ask || pr.failed || idx === frames.length - 1;
+    ui.pRetry.hidden = !pr.failed;
+    ui.pCont.hidden = pr.failed;
+    ui.svg.classList.toggle('picking', !!ask);
+  }
+
+  // Avanza solo por los pasos que no requieren decisión, hasta la próxima pregunta.
+  function practiceRun() {
+    clearTimeout(timer); timer = null;
+    if (!practicing() || pr.failed || frames[idx].ask || idx >= frames.length - 1) return;
+    timer = setTimeout(() => { timer = null; pr.feedback = ''; show(idx + 1); practiceRun(); }, stepDelay());
+  }
+
+  function practiceAnswer(move) {
+    if (!waiting()) return;
+    const ask = frames[idx].ask;
+    const ok = ask.type === move.type &&
+      (move.type === 'advance' || (Math.min(move.a, move.b) === Math.min(ask.a, ask.b) && Math.max(move.a, move.b) === Math.max(ask.a, ask.b)));
+    pr.sel = null;
+    if (ok) {
+      pr.hits++;
+      pr.feedback = '✓ ¡Correcto!';
+      show(idx + 1);
+      practiceRun();
+    } else {
+      pr.errors++;
+      pr.failed = (move.type === 'advance' ? 'No correspondía avanzar: ' : 'Ese intercambio no corresponde: ') + frames[idx].why;
+      pr.wrong = move.type === 'swap' ? [move.a, move.b] : null;
+      show(idx);
+    }
+  }
+
+  function practiceRetry() {
+    pr.failed = false; pr.wrong = null; pr.sel = null; pr.feedback = '';
+    show(idx);
+  }
+
+  function practiceStart() {
+    clearTimeout(timer); timer = null;
+    Object.assign(pr, { sel: null, failed: false, wrong: null, errors: 0, hits: 0, feedback: '' });
+    show(0);
+    practiceRun();
+  }
+
+  function setMode(m) {
+    pause();
+    clearTimeout(timer); timer = null;
+    mode = m;
+    ui.modeWatch.setAttribute('aria-pressed', m === 'watch');
+    ui.modePractice.setAttribute('aria-pressed', m === 'practice');
+    ui.wControls.hidden = m !== 'watch';
+    ui.pControls.hidden = m !== 'practice';
+    ui.help.hidden = m !== 'practice';
+    ui.pStats.hidden = m !== 'practice';
+    ui.svg.classList.remove('picking');
+    if (m === 'practice') practiceStart();
+    else { pr.sel = null; pr.failed = false; pr.wrong = null; show(idx); }
+  }
+
   const stepDelay = () => 1600 * Math.pow(0.72, Number(ui.speed.value) - 1);
   function play() {
     if (idx >= frames.length - 1) show(0);
@@ -1089,6 +1248,7 @@
     timer = setTimeout(tick, stepDelay());
   }
   function pause() {
+    if (practicing()) return;
     clearTimeout(timer); timer = null;
     ui.play.textContent = '▶ Reproducir';
   }
@@ -1104,7 +1264,7 @@
     setupSvg(values.length);
     ui.frame.max = frames.length - 1;
     ui.list.value = values.join(' ');
-    show(0);
+    if (practicing()) practiceStart(); else show(0);
   }
 
   function parseList(text) {
@@ -1119,7 +1279,7 @@
 
   function applyInput() {
     const r = parseList(ui.list.value);
-    if (typeof r === 'string') { pause(); ui.msg.innerHTML = `<span class="hl">Ojo:</span> ${r}`; return; }
+    if (typeof r === 'string') { pause(); clearTimeout(timer); timer = null; setCaption(`<span class="hl">Ojo:</span> ${r}`, 'bad'); return; }
     load(r);
   }
 
@@ -1135,8 +1295,32 @@
   ui.play.addEventListener('click', () => (timer ? pause() : play()));
   ui.frame.addEventListener('input', () => { pause(); show(Number(ui.frame.value)); });
 
+  Object.assign(ui, {
+    modeWatch: $('qsModeWatch'), modePractice: $('qsModePractice'), help: $('qsHelp'),
+    wControls: $('qsWControls'), pControls: $('qsPControls'), pStats: $('qsPStats'),
+    pRestart: $('qsPRestart'), pAdvance: $('qsPAdvance'), pRetry: $('qsPRetry'), pCont: $('qsPCont'),
+    pErrors: $('qsErrors'), pHits: $('qsHits'),
+  });
+  ui.modeWatch.addEventListener('click', () => setMode('watch'));
+  ui.modePractice.addEventListener('click', () => setMode('practice'));
+  ui.pRestart.addEventListener('click', practiceStart);
+  ui.pRetry.addEventListener('click', practiceRetry);
+  ui.pAdvance.addEventListener('click', () => practiceAnswer({ type: 'advance' }));
+  ui.pCont.addEventListener('click', () => { if (!frames[idx].ask) { pr.feedback = ''; show(idx + 1); practiceRun(); } });
+  ui.svg.addEventListener('click', e => {
+    const cell = e.target.closest('[data-k]');
+    if (!cell || !waiting()) return;
+    const k = Number(cell.dataset.k);
+    if (pr.sel == null) { pr.sel = k; pr.feedback = ''; renderPractice(); }
+    else practiceAnswer({ type: 'swap', a: pr.sel, b: k });
+  });
+
   document.addEventListener('keydown', e => {
     if ($('tab-qs').hidden || e.target.matches('input, textarea, select')) return;
+    if (practicing()) {
+      if (e.key === 'Escape' && pr.sel != null) { pr.sel = null; renderPractice(); }
+      return;
+    }
     if (e.key === 'ArrowRight') { e.preventDefault(); pause(); show(idx + 1); }
     if (e.key === 'ArrowLeft') { e.preventDefault(); pause(); show(idx - 1); }
     if (e.key === ' ' && !e.target.matches('button')) { e.preventDefault(); timer ? pause() : play(); }

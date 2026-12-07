@@ -15,6 +15,7 @@ App web en un solo archivo (`index.html`, sin dependencias) con dos visualizador
 - Escribe una lista (2 a 12 enteros) o genera una aleatoria.
 - Avanza paso a paso, retrocede, salta con la barra de pasos o reprodúcelo automáticamente.
 - Muestra el árbol de llamadas recursivas: el pivote 🍒, la partición en ≤ pivote y > pivote, y cómo cada sublista queda ordenada.
+- **Modo «Practicar»**: tú haces los movimientos de `partition` (clic en dos celdas para intercambiarlas o «Avanzar j»). Si avanzas cuando correspondía intercambiar, o haces un intercambio equivocado, se marca el error, se explica por qué y puedes reintentar. Al final ves tus aciertos y errores.
 - Resalta la línea del código Python (`quicksort` y `partition` de Lomuto) que se ejecuta en cada paso.
 
 Link directo: https://rilianx.github.io/test_claude/#quicksort
