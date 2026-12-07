@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Visualizador interactivo del problema del vendedor viajero (TSP): vecino más cercano y 2-opt.">
+<title>Visualizador TSP · Vecino más cercano y 2-opt</title>
+<style>
+  :root {
+    --bg: #f5f6f8;
+    --card: #ffffff;
+    --text: #1d2330;
+    --muted: #6b7280;
+    --border: #e3e6eb;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --route: #2563eb;
+    --city: #111827;
+    --removed: #ef4444;
+    --added: #16a34a;
+    --good: #15803d;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.4;
+    -webkit-tap-highlight-color: transparent;
+  }
+  main {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+  }
+  header h1 { font-size: 1.4rem; margin: 0 0 4px; }
+  header p { margin: 0 0 16px; color: var(--muted); font-size: 0.95rem; }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .stat {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 10px;
+    min-width: 0;
+  }
+  .stat .label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
+  .stat .value { font-size: 1.15rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stat .value.good { color: var(--good); }
+
+  .canvas-wrap {
+    position: relative;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    aspect-ratio: 4 / 3;
+    touch-action: manipulation;
+  }
+  canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+  .hint {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--muted); font-size: 0.95rem; text-align: center; padding: 16px;
+    pointer-events: none;
+  }
+  .hint[hidden] { display: none; }
+
+  .status {
+    min-height: 1.4em;
+    margin: 8px 2px 12px;
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+
+  .controls {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+  button {
+    font: inherit;
+    font-size: 0.95rem;
+    font-weight: 500;
+    padding: 12px 14px;
+    min-height: 46px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--text);
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, opacity 0.15s;
+  }
+  button:hover:not(:disabled) { border-color: #c7ccd4; background: #fafbfc; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  button:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }
+
+  #btnClear { grid-column: 1 / -1; }
+  .speed {
+    display: flex; align-items: center; gap: 10px;
+    margin-top: 14px; font-size: 0.9rem; color: var(--muted);
+  }
+  .speed input { flex: 1; accent-color: var(--accent); }
+
+  .legend {
+    display: flex; flex-wrap: wrap; gap: 14px;
+    margin-top: 14px; font-size: 0.82rem; color: var(--muted);
+  }
+  .legend span::before {
+    content: ""; display: inline-block; width: 18px; height: 3px;
+    border-radius: 2px; margin-right: 6px; vertical-align: middle;
+    background: var(--c);
+  }
+
+  @media (min-width: 720px) {
+    .controls { grid-template-columns: repeat(5, 1fr); }
+    #btnClear { grid-column: auto; }
+    header h1 { font-size: 1.7rem; }
+  }
+  @media (max-width: 480px) {
+    .stats { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Vendedor viajero (TSP)</h1>
+    <p>Agrega ciudades tocando el lienzo, construye una ruta con el vecino más cercano y mejórala con 2-opt.</p>
+  </header>
+
+  <section class="stats" aria-live="polite">
+    <div class="stat"><div class="label">Ciudades</div><div class="value" id="statCities">0</div></div>
+    <div class="stat"><div class="label">Distancia</div><div class="value" id="statDist">—</div></div>
+    <div class="stat"><div class="label">Ruta inicial</div><div class="value" id="statInit">—</div></div>
+    <div class="stat"><div class="label">Mejora 2-opt</div><div class="value" id="statImp">—</div></div>
+  </section>
+
+  <div class="canvas-wrap">
+    <canvas id="canvas" aria-label="Lienzo: toca para agregar ciudades"></canvas>
+    <div class="hint" id="hint">Toca o haz clic aquí para agregar ciudades<br>o genera 30 al azar.</div>
+  </div>
+
+  <div class="status" id="status" aria-live="polite"></div>
+
+  <div class="controls">
+    <button id="btnRandom">30 al azar</button>
+    <button id="btnNN" class="primary">Vecino más cercano</button>
+    <button id="btn2opt" class="primary">Mejorar con 2-opt</button>
+    <button id="btnStop">Detener</button>
+    <button id="btnClear">Limpiar</button>
+  </div>
+
+  <label class="speed">
+    Velocidad
+    <input type="range" id="speed" min="1" max="10" value="6">
+  </label>
+
+  <div class="legend">
+    <span style="--c: var(--route)">Ruta</span>
+    <span style="--c: var(--removed)">Aristas que salen</span>
+    <span style="--c: var(--added)">Aristas que entran</span>
+  </div>
+</main>
+
+<script>
+(() => {
+  'use strict';
+
+  // Espacio lógico fijo: las distancias no cambian al redimensionar la pantalla.
+  const W = 1000, H = 750, MARGIN = 30;
+
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d');
+  const el = id => document.getElementById(id);
+  const ui = {
+    cities: el('statCities'), dist: el('statDist'), init: el('statInit'), imp: el('statImp'),
+    status: el('status'), hint: el('hint'), speed: el('speed'),
+    random: el('btnRandom'), nn: el('btnNN'), opt: el('btn2opt'), stop: el('btnStop'), clear: el('btnClear'),
+  };
+
+  const state = {
+    cities: [],        // [{x, y}]
+    tour: [],          // índices de ciudades (ciclo cerrado implícito)
+    tourClosed: false, // true cuando la ruta está completa
+    initialDist: null, // distancia de la ruta del vecino más cercano
+    highlight: null,   // { removed: [[a,b],...], added: [[a,b],...] }
+    current: null,     // ciudad actual durante la construcción
+    running: false,
+    runId: 0,
+  };
+
+  // ---------- Utilidades ----------
+  const d = (a, b) => Math.hypot(state.cities[a].x - state.cities[b].x, state.cities[a].y - state.cities[b].y);
+
+  function tourLength(tour, closed = true) {
+    let s = 0;
+    for (let i = 0; i < tour.length - 1; i++) s += d(tour[i], tour[i + 1]);
+    if (closed && tour.length > 2) s += d(tour[tour.length - 1], tour[0]);
+    return s;
+  }
+
+  const fmt = n => Math.round(n).toLocaleString('es-CL');
+
+  // Retardo según el control de velocidad (1 = lento, 10 = rápido).
+  const delay = base => base * Math.pow(0.6, Number(ui.speed.value) - 1) * 4;
+
+  function sleep(ms, id) {
+    return new Promise((resolve, reject) => {
+      setTimeout(() => (id === state.runId ? resolve() : reject(new Error('cancelado'))), ms);
+    });
+  }
+
+  // ---------- Dibujo ----------
+  let scale = 1;
+
+  function resize() {
+    const rect = canvas.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(rect.width * dpr);
+    canvas.height = Math.round(rect.height * dpr);
+    scale = rect.width / W;
+    ctx.setTransform(dpr * scale, 0, 0, dpr * scale, 0, 0);
+    draw();
+  }
+
+  function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+  const colors = {};
+  function loadColors() {
+    for (const k of ['route', 'city', 'removed', 'added', 'accent']) colors[k] = css('--' + k);
+  }
+
+  function line(a, b) {
+    const A = state.cities[a], B = state.cities[b];
+    ctx.moveTo(A.x, A.y);
+    ctx.lineTo(B.x, B.y);
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    const px = 1 / scale; // un píxel CSS en unidades lógicas
+    const { tour, cities, highlight } = state;
+
+    // Ruta
+    if (tour.length > 1) {
+      ctx.beginPath();
+      for (let i = 0; i < tour.length - 1; i++) line(tour[i], tour[i + 1]);
+      if (state.tourClosed && tour.length > 2) line(tour[tour.length - 1], tour[0]);
+      ctx.strokeStyle = colors.route;
+      ctx.lineWidth = 2.5 * px;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.stroke();
+    }
+
+    // Aristas resaltadas (2-opt)
+    if (highlight) {
+      for (const [key, color, dash] of [['removed', colors.removed, [6 * px, 5 * px]], ['added', colors.added, []]]) {
+        if (!highlight[key]) continue;
+        ctx.beginPath();
+        for (const [a, b] of highlight[key]) line(a, b);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 4 * px;
+        ctx.setLineDash(dash);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+
+    // Ciudades
+    const r = Math.max(4.5 * px, 5);
+    for (let i = 0; i < cities.length; i++) {
+      const c = cities[i];
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, r, 0, Math.PI * 2);
+      ctx.fillStyle = colors.city;
+      ctx.fill();
+    }
+    // Ciudad inicial y actual
+    if (tour.length) {
+      const s = cities[tour[0]];
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, r * 1.9, 0, Math.PI * 2);
+      ctx.strokeStyle = colors.accent;
+      ctx.lineWidth = 2.5 * px;
+      ctx.stroke();
+    }
+    if (state.current != null) {
+      const c = cities[state.current];
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, r * 1.6, 0, Math.PI * 2);
+      ctx.fillStyle = colors.added;
+      ctx.fill();
+    }
+  }
+
+  // ---------- Interfaz ----------
+  function setStatus(msg) { ui.status.textContent = msg; }
+
+  function updateStats() {
+    const n = state.cities.length;
+    ui.cities.textContent = n;
+    ui.hint.hidden = n > 0;
+
+    if (state.tour.length > 1) {
+      ui.dist.textContent = fmt(tourLength(state.tour, state.tourClosed));
+    } else {
+      ui.dist.textContent = '—';
+    }
+    ui.init.textContent = state.initialDist != null ? fmt(state.initialDist) : '—';
+
+    if (state.initialDist != null && state.tourClosed) {
+      const cur = tourLength(state.tour);
+      const saved = state.initialDist - cur;
+      const pct = state.initialDist > 0 ? (saved / state.initialDist) * 100 : 0;
+      ui.imp.textContent = saved > 0.5 ? `−${fmt(saved)} (${pct.toFixed(1)}%)` : '0%';
+      ui.imp.classList.toggle('good', saved > 0.5);
+    } else {
+      ui.imp.textContent = '—';
+      ui.imp.classList.remove('good');
+    }
+  }
+
+  function updateButtons() {
+    const n = state.cities.length;
+    ui.random.disabled = state.running;
+    ui.clear.disabled = state.running || n === 0;
+    ui.nn.disabled = state.running || n < 3;
+    ui.opt.disabled = state.running || !state.tourClosed || n < 4;
+    ui.stop.disabled = !state.running;
+  }
+
+  function refresh() { updateStats(); updateButtons(); draw(); }
+
+  function resetTour() {
+    state.tour = [];
+    state.tourClosed = false;
+    state.initialDist = null;
+    state.highlight = null;
+    state.current = null;
+  }
+
+  function stop() {
+    state.runId++;
+    state.running = false;
+    state.highlight = null;
+    state.current = null;
+  }
+
+  // ---------- Agregar ciudades ----------
+  canvas.addEventListener('pointerdown', e => {
+    if (state.running) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * W;
+    const y = ((e.clientY - rect.top) / rect.height) * H;
+    state.cities.push({ x, y });
+    if (state.tour.length) resetTour();
+    setStatus(`Ciudad agregada (${state.cities.length}).`);
+    refresh();
+  });
+
+  ui.random.addEventListener('click', () => {
+    stop();
+    resetTour();
+    state.cities = [];
+    for (let i = 0; i < 30; i++) {
+      state.cities.push({
+        x: MARGIN + Math.random() * (W - 2 * MARGIN),
+        y: MARGIN + Math.random() * (H - 2 * MARGIN),
+      });
+    }
+    setStatus('Se generaron 30 ciudades al azar.');
+    refresh();
+  });
+
+  ui.clear.addEventListener('click', () => {
+    stop();
+    resetTour();
+    state.cities = [];
+    setStatus('');
+    refresh();
+  });
+
+  ui.stop.addEventListener('click', () => {
+    const wasBuilding = !state.tourClosed;
+    stop();
+    if (wasBuilding) resetTour();
+    setStatus(wasBuilding ? 'Construcción detenida.' : '2-opt detenido. Puedes continuar mejorando.');
+    refresh();
+  });
+
+  // ---------- Vecino más cercano ----------
+  ui.nn.addEventListener('click', async () => {
+    const n = state.cities.length;
+    if (n < 3) return;
+    stop();
+    resetTour();
+    const id = state.runId;
+    state.running = true;
+
+    const start = Math.floor(Math.random() * n);
+    const visited = new Uint8Array(n);
+    visited[start] = 1;
+    state.tour = [start];
+    state.current = start;
+    setStatus('Construyendo ruta con el vecino más cercano…');
+    refresh();
+
+    try {
+      let cur = start;
+      for (let step = 1; step < n; step++) {
+        await sleep(delay(40), id);
+        let best = -1, bestD = Infinity;
+        for (let j = 0; j < n; j++) {
+          if (!visited[j]) {
+            const dj = d(cur, j);
+            if (dj < bestD) { bestD = dj; best = j; }
+          }
+        }
+        visited[best] = 1;
+        state.tour.push(best);
+        state.current = best;
+        cur = best;
+        refresh();
+      }
+      await sleep(delay(40), id);
+      state.tourClosed = true;
+      state.current = null;
+      state.initialDist = tourLength(state.tour);
+      state.running = false;
+      setStatus(`Ruta construida: ${fmt(state.initialDist)}. Ahora prueba “Mejorar con 2-opt”.`);
+      refresh();
+    } catch { /* cancelado */ }
+  });
+
+  // ---------- 2-opt ----------
+  // Busca la primera mejora: quitar aristas (a,b) y (c,e) y reconectar como (a,c) y (b,e),
+  // invirtiendo el tramo b..c.
+  function findImprovement(tour, from) {
+    const n = tour.length;
+    for (let k = 0; k < n - 1; k++) {
+      const i = (from + k) % (n - 1);
+      const a = tour[i], b = tour[i + 1];
+      for (let j = i + 2; j < n; j++) {
+        if (i === 0 && j === n - 1) continue; // aristas adyacentes
+        const c = tour[j], e = tour[(j + 1) % n];
+        const delta = d(a, c) + d(b, e) - d(a, b) - d(c, e);
+        if (delta < -1e-9) return { i, j, a, b, c, e, delta };
+      }
+    }
+    return null;
+  }
+
+  ui.opt.addEventListener('click', async () => {
+    if (!state.tourClosed || state.cities.length < 4) return;
+    stop();
+    const id = state.runId;
+    state.running = true;
+    refresh();
+
+    let swaps = 0, from = 0;
+    try {
+      while (true) {
+        const m = findImprovement(state.tour, from);
+        if (!m) break;
+        swaps++;
+        setStatus(`2-opt: cambio #${swaps}, ahorra ${fmt(-m.delta)}.`);
+
+        // 1) Mostrar las aristas que se van a quitar
+        state.highlight = { removed: [[m.a, m.b], [m.c, m.e]] };
+        draw();
+        await sleep(delay(120), id);
+
+        // 2) Aplicar el cambio (invertir tramo) y mostrar las nuevas aristas
+        const t = state.tour;
+        for (let l = m.i + 1, r = m.j; l < r; l++, r--) [t[l], t[r]] = [t[r], t[l]];
+        state.highlight = { added: [[m.a, m.c], [m.b, m.e]] };
+        updateStats();
+        draw();
+        await sleep(delay(160), id);
+
+        state.highlight = null;
+        draw();
+        from = m.i + 1;
+      }
+      state.running = false;
+      state.highlight = null;
+      const cur = tourLength(state.tour);
+      const pct = ((state.initialDist - cur) / state.initialDist) * 100;
+      setStatus(swaps
+        ? `2-opt terminó tras ${swaps} cambio${swaps === 1 ? '' : 's'}: ruta localmente óptima (${pct.toFixed(1)}% mejor).`
+        : 'La ruta ya es óptima para 2-opt: no hay cruces que mejorar.');
+      refresh();
+    } catch { /* cancelado */ }
+  });
+
+  // ---------- Inicio ----------
+  loadColors();
+  new ResizeObserver(resize).observe(canvas);
+  resize();
+  refresh();
+})();
+</script>
+</body>
+</html>
